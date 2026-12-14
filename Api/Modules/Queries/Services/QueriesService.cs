@@ -500,7 +500,7 @@ public class QueriesService : IQueriesService, IScopedService
     }
 
     /// <summary>
-    /// Gets the query string for export operations, handling decryption and export module validation.
+    /// Gets the query string for export operations, handling decryption, permission and export module validation.
     /// </summary>
     /// <param name="identity">The identity of the authenticated user.</param>
     /// <param name="encryptedQueryId">The encrypted query ID.</param>
@@ -528,6 +528,11 @@ public class QueriesService : IQueriesService, IScopedService
         if (dataTable.Rows.Count == 0)
         {
             return ("", HttpStatusCode.NotFound, $"Wiser query with ID '{queryId}' does not exist.");
+        }
+
+        if ((await wiserItemsService.GetUserQueryPermissionsAsync(queryId, IdentityHelpers.GetWiserUserId(identity)) & AccessRights.Read) == AccessRights.Nothing)
+        {
+            return ("", HttpStatusCode.Unauthorized, $"Wiser user '{IdentityHelpers.GetUserName(identity)}' has no permission to execute this query.");
         }
 
         // Check if the query is enabled for export module

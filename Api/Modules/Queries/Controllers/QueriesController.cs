@@ -189,13 +189,15 @@ public class QueriesController : ControllerBase
     /// </summary>
     private async Task<IActionResult> ExportToExcelAsync(string encryptedQueryId, string fileName)
     {
-        fileName = String.IsNullOrWhiteSpace(fileName) ? "Export.csv" : Path.ChangeExtension(fileName, ".csv");
+        fileName = String.IsNullOrWhiteSpace(fileName) ? "Export.xlsx" : Path.ChangeExtension(fileName, ".xlsx");
         Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
         Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
-        
+
         var result = await queriesService.ExportToExcelAsync((ClaimsIdentity)User.Identity, encryptedQueryId, Response.Body);
         if (result.StatusCode != System.Net.HttpStatusCode.OK)
         {
+            // Reset response if there was an error
+            Response.Clear();
             return result.GetHttpResponseMessage();
         }
 
