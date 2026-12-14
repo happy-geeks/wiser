@@ -1,10 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Data.Common;
 using System.IO;
 using System.Linq;
 using System.Net;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Api.Core.Helpers;
 using Api.Core.Services;
@@ -342,14 +344,19 @@ public class QueriesService : IQueriesService, IScopedService
                  VALUES(?roleId, ?id, 15)
                  """;
 
-        foreach (var role in queryModel.RolesWithPermissions.Split(","))
+        var roleIds = (queryModel.RolesWithPermissions ?? String.Empty)
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var rolesWithPermissions = String.Join(',', roleIds);
+
+        foreach (var role in roleIds)
         {
             clientDatabaseConnection.AddParameter("roleId", role);
             await clientDatabaseConnection.ExecuteAsync(query);
         }
 
         // Delete permissions for the roles that are missing in the allowed roles.
-        clientDatabaseConnection.AddParameter("roles_with_permissions", queryModel.RolesWithPermissions);
+        // An empty rolesWithPermissions clears all query permissions (FIND_IN_SET with '' matches nothing).
+        clientDatabaseConnection.AddParameter("roles_with_permissions", rolesWithPermissions);
         query = $"DELETE FROM {WiserTableNames.WiserPermission} WHERE query_id = ?id AND query_id != 0 AND NOT FIND_IN_SET(role_id, ?roles_with_permissions)";
         await clientDatabaseConnection.ExecuteAsync(query);
 
@@ -455,7 +462,7 @@ public class QueriesService : IQueriesService, IScopedService
     }
 
     /// <inheritdoc />
-    public async Task<ServiceResult<bool>> ExportToCsvAsync(ClaimsIdentity identity, string encryptedQueryId, Stream outputStream, char separator = ',')
+    public async Task<ServiceResult<bool>> ExportToCsvAsync(ClaimsIdentity identity, string encryptedQueryId, Func<Stream> getOutputStream, char separator = ',')
     {
         var (query, statusCode, error) = await GetQueryForExportAsync(identity, encryptedQueryId);
         if (statusCode != HttpStatusCode.OK)
@@ -467,18 +474,40 @@ public class QueriesService : IQueriesService, IScopedService
             };
         }
 
-        await clientDatabaseConnection.EnsureOpenConnectionForReadingAsync();
-        clientDatabaseConnection.ClearParameters();
+        DbDataReader dataReader;
+        try
+        {
+            await clientDatabaseConnection.EnsureOpenConnectionForReadingAsync();
+            clientDatabaseConnection.ClearParameters();
+            dataReader = await clientDatabaseConnection.GetReaderAsync(query);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            // Headers are not committed yet, so the controller can still return a proper error response.
+            return new ServiceResult<bool>
+            {
+                StatusCode = HttpStatusCode.InternalServerError,
+                ErrorMessage = $"An error occurred while exporting the query to CSV: {exception.Message}"
+            };
+        }
 
-        await using var dataReader = await clientDatabaseConnection.GetReaderAsync(query);
-        await csvService.DbDataReaderToCsvStreamAsync(dataReader, outputStream, separator.ToString());
+        // Once the output stream is obtained, response headers may be sent. Do not catch streaming
+        // failures here — rethrow so the connection is aborted instead of returning a truncated file.
+        await using (dataReader)
+        {
+            var outputStream = getOutputStream();
+            await csvService.DbDataReaderToCsvStreamAsync(dataReader, outputStream, separator.ToString());
+        }
 
         return new ServiceResult<bool>(true);
     }
 
     /// <inheritdoc />
-    public async Task<ServiceResult<bool>> ExportToExcelAsync(ClaimsIdentity identity, string encryptedQueryId,
-        Stream outputStream)
+    public async Task<ServiceResult<bool>> ExportToExcelAsync(ClaimsIdentity identity, string encryptedQueryId, Func<Stream> getOutputStream)
     {
         var (query, statusCode, error) = await GetQueryForExportAsync(identity, encryptedQueryId);
         if (statusCode != HttpStatusCode.OK)
@@ -490,11 +519,34 @@ public class QueriesService : IQueriesService, IScopedService
             };
         }
 
-        await clientDatabaseConnection.EnsureOpenConnectionForReadingAsync();
-        clientDatabaseConnection.ClearParameters();
+        DbDataReader dataReader;
+        try
+        {
+            await clientDatabaseConnection.EnsureOpenConnectionForReadingAsync();
+            clientDatabaseConnection.ClearParameters();
+            dataReader = await clientDatabaseConnection.GetReaderAsync(query);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            // Headers are not committed yet, so the controller can still return a proper error response.
+            return new ServiceResult<bool>
+            {
+                StatusCode = HttpStatusCode.InternalServerError,
+                ErrorMessage = $"An error occurred while exporting the query to Excel: {exception.Message}"
+            };
+        }
 
-        await using var dataReader = await clientDatabaseConnection.GetReaderAsync(query);
-        await excelService.DbDataReaderToExcelAsync(dataReader, outputStream);
+        // Once the output stream is obtained, response headers may be sent. Do not catch streaming
+        // failures here — rethrow so the connection is aborted instead of returning a truncated file.
+        await using (dataReader)
+        {
+            var outputStream = getOutputStream();
+            await excelService.DbDataReaderToExcelAsync(dataReader, outputStream);
+        }
 
         return new ServiceResult<bool>(true);
     }
@@ -513,7 +565,7 @@ public class QueriesService : IQueriesService, IScopedService
         {
             queryId = await wiserTenantsService.DecryptValue<int>(encryptedQueryId, identity);
         }
-        catch
+        catch (Exception exception) when (exception is FormatException or CryptographicException or InvalidCastException or OverflowException)
         {
             return ("", HttpStatusCode.BadRequest, "Invalid encrypted query ID.");
         }

@@ -167,17 +167,24 @@ public class QueriesController : ControllerBase
     /// </summary>
     private async Task<IActionResult> ExportToCsvAsync(string encryptedQueryId, string fileName)
     {
-        // Set response headers for CSV streaming
         fileName = String.IsNullOrWhiteSpace(fileName) ? "Export.csv" : Path.ChangeExtension(fileName, ".csv");
-        Response.ContentType = MediaTypeNames.Text.Csv;
-        Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
 
-        var result = await queriesService.ExportToCsvAsync((ClaimsIdentity)User.Identity, encryptedQueryId, Response.Body);
+        var result = await queriesService.ExportToCsvAsync((ClaimsIdentity)User.Identity, encryptedQueryId, () =>
+        {
+            Response.ContentType = MediaTypeNames.Text.Csv;
+            Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
+            return Response.Body;
+        });
+
         if (result.StatusCode != System.Net.HttpStatusCode.OK)
         {
-            // Reset response if there was an error
-            Response.Clear();
-            return result.GetHttpResponseMessage();
+            // Only clear/replace the response when nothing has been written yet.
+            if (!Response.HasStarted)
+            {
+                return result.GetHttpResponseMessage();
+            }
+
+            return new EmptyResult();
         }
 
         await Response.Body.FlushAsync();
@@ -190,15 +197,23 @@ public class QueriesController : ControllerBase
     private async Task<IActionResult> ExportToExcelAsync(string encryptedQueryId, string fileName)
     {
         fileName = String.IsNullOrWhiteSpace(fileName) ? "Export.xlsx" : Path.ChangeExtension(fileName, ".xlsx");
-        Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-        Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
 
-        var result = await queriesService.ExportToExcelAsync((ClaimsIdentity)User.Identity, encryptedQueryId, Response.Body);
+        var result = await queriesService.ExportToExcelAsync((ClaimsIdentity)User.Identity, encryptedQueryId, () =>
+        {
+            Response.ContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+            Response.Headers.Append("Content-Disposition", $"attachment; filename=\"{fileName}\"");
+            return Response.Body;
+        });
+
         if (result.StatusCode != System.Net.HttpStatusCode.OK)
         {
-            // Reset response if there was an error
-            Response.Clear();
-            return result.GetHttpResponseMessage();
+            // Only clear/replace the response when nothing has been written yet.
+            if (!Response.HasStarted)
+            {
+                return result.GetHttpResponseMessage();
+            }
+
+            return new EmptyResult();
         }
 
         await Response.Body.FlushAsync();

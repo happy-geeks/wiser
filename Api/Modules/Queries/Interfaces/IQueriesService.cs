@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Security.Claims;
 using System.Threading.Tasks;
@@ -81,18 +82,17 @@ public interface IQueriesService
     /// </summary>
     /// <param name="identity">The identity of the authenticated user.</param>
     /// <param name="encryptedQueryId">The encrypted ID from wiser_query.</param>
-    /// <param name="outputStream">The stream to write CSV data to.</param>
+    /// <param name="getOutputStream">Called only after validation succeeds; should set response headers and return the output stream.</param>
     /// <param name="separator">The character to use as field separator.</param>
     /// <returns></returns>
-    Task<ServiceResult<bool>> ExportToCsvAsync(ClaimsIdentity identity, string encryptedQueryId, Stream outputStream, char separator = ',');
+    Task<ServiceResult<bool>> ExportToCsvAsync(ClaimsIdentity identity, string encryptedQueryId, Func<Stream> getOutputStream, char separator = ',');
 
     /// <summary>
     /// Export query results to an Excel file with memory-efficient processing.
     /// </summary>
     /// <param name="identity">The identity of the authenticated user.</param>
     /// <param name="encryptedQueryId">The encrypted ID from wiser_query.</param>
-    /// <param name="outputStream"></param>
+    /// <param name="getOutputStream">Called only after validation succeeds; should set response headers and return the output stream.</param>
     /// <returns></returns>
-    Task<ServiceResult<bool>> ExportToExcelAsync(ClaimsIdentity identity, string encryptedQueryId,
-        Stream outputStream);
+    Task<ServiceResult<bool>> ExportToExcelAsync(ClaimsIdentity identity, string encryptedQueryId, Func<Stream> getOutputStream);
 }
