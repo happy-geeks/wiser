@@ -344,19 +344,14 @@ public class QueriesService : IQueriesService, IScopedService
                  VALUES(?roleId, ?id, 15)
                  """;
 
-        var roleIds = (queryModel.RolesWithPermissions ?? String.Empty)
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        var rolesWithPermissions = String.Join(',', roleIds);
-
-        foreach (var role in roleIds)
+        foreach (var role in queryModel.RolesWithPermissions.Split(","))
         {
             clientDatabaseConnection.AddParameter("roleId", role);
             await clientDatabaseConnection.ExecuteAsync(query);
         }
 
         // Delete permissions for the roles that are missing in the allowed roles.
-        // An empty rolesWithPermissions clears all query permissions (FIND_IN_SET with '' matches nothing).
-        clientDatabaseConnection.AddParameter("roles_with_permissions", rolesWithPermissions);
+        clientDatabaseConnection.AddParameter("roles_with_permissions", queryModel.RolesWithPermissions);
         query = $"DELETE FROM {WiserTableNames.WiserPermission} WHERE query_id = ?id AND query_id != 0 AND NOT FIND_IN_SET(role_id, ?roles_with_permissions)";
         await clientDatabaseConnection.ExecuteAsync(query);
 
