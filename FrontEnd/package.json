@@ -16,20 +16,25 @@
     "@progress/kendo-ui": "^2022.2.621",
     "@progress/kendo-vue-dropdowns": "^3.9.0",
     "@progress/kendo-vue-intl": "^3.14.2",
+    "assert": "^2.1.0",
     "axios": "^1.12.2",
+    "buffer": "^6.0.3",
     "codemirror": "^5.65.20",
     "codemirror-lint-eslint": "^1.0.1",
+    "console-browserify": "^1.2.0",
     "csslint": "^1.0.5",
-    "diff": "^7.0.0",
+    "diff": "^8.0.4",
     "diff2html": "^3.4.52",
+    "events": "^3.3.0",
     "jshint": "^2.13.6",
     "jszip": "^3.10.1",
     "luxon": "^3.7.2",
-    "node-polyfill-webpack-plugin": "^4.1.0",
     "path-browserify": "^1.0.1",
     "pretty": "^2.0.0",
+    "process": "^0.11.10",
     "pusher-js": "^8.4.0",
     "trackjs": "^3.10.4",
+    "util": "^0.12.5",
     "vue": "^3.5.22",
     "vuex": "^4.1.0",
     "webpack-manifest-plugin": "^5.0.1"
@@ -43,6 +48,16 @@
     "style-loader": "^4.0.0",
     "webpack": "^5.102.1",
     "webpack-cli": "^6.0.1"
+  },
+  "overrides": {
+    "lodash": "4.18.1",
+    "css-what": "8.1.0",
+    "glob": "14.0.6",
+    "minimatch": "11.0.13",
+    "jshint": {
+      "lodash": "4.18.1",
+      "minimatch": "3.1.4"
+    }
   },
   "license": "ISC"
 }
