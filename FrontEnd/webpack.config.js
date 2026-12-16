@@ -60,6 +60,25 @@ module.exports = {
         alias: {
             vue$: "vue/dist/vue.esm-bundler.js",
             kendo: "@progress/kendo-ui/js/"
+        },
+        // Browser shims for packages that expect Node builtins (mainly jshint via console-browserify).
+        // Targeted packages replace node-polyfill-webpack-plugin to avoid the unfixed elliptic advisory.
+        fallback: {
+            assert: require.resolve("assert/"),
+            buffer: require.resolve("buffer/"),
+            console: require.resolve("console-browserify"),
+            events: require.resolve("events/"),
+            path: require.resolve("path-browserify"),
+            process: require.resolve("process/browser.js"),
+            util: require.resolve("util/"),
+            fs: false,
+            crypto: false,
+            stream: false,
+            os: false,
+            vm: false,
+            net: false,
+            tls: false,
+            child_process: false
         }
     },
     optimization: {
